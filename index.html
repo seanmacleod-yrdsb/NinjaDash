@@ -1,0 +1,2202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ninja Dash — Math Runner</title>
+  <style>
+    :root{
+      --text:#eaf0ff;
+      --muted:#a9b5e5;
+      --accent:#7cf7c2;
+      --danger:#ff6b8a;
+      --warn:#ffd166;
+      --gate:#2fe0c8;     /* add/sub */
+      --box:#a56bff;      /* mult/div */
+      --zip:#7cdcff;      /* zipline */
+    }
+    html,body{height:100%; margin:0; background:#050816; color:var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;}
+    canvas{display:block; width:100vw; height:100vh;}
+    .ui { position:fixed; inset:0; pointer-events:none; }
+
+    /* HUD */
+    .hud {
+      position:absolute; top:14px; left:14px; right:14px;
+      display:flex; align-items:flex-start; justify-content:space-between;
+      gap:12px; pointer-events:none;
+      font-variant-numeric: tabular-nums;
+    }
+    .pill {
+      background: linear-gradient(180deg, #1b2550cc, #0d1533cc);
+      border: 1px solid #31407a88;
+      box-shadow: 0 10px 30px #00000055;
+      padding:10px 12px;
+      border-radius:14px;
+      backdrop-filter: blur(8px);
+    }
+    .hud .left {display:flex; gap:10px; align-items:flex-start;}
+    .stat {display:flex; gap:10px; align-items:center; color:var(--muted); font-size:13px;}
+    .stat b{color:var(--text); font-weight:900;}
+    .centerTitle{
+      position:absolute; top:12px; left:50%; transform:translateX(-50%);
+      text-align:center; pointer-events:none;
+    }
+    .centerTitle .title {
+      display:inline-block;
+      background: linear-gradient(180deg, #1a2555cc, #0e1533cc);
+      border: 1px solid #31407a88;
+      box-shadow: 0 10px 30px #00000055;
+      padding:8px 14px;
+      border-radius:14px;
+      font-size:13px;
+      color:var(--muted);
+    }
+    .centerTitle .title b{color:var(--text); font-weight:1000; letter-spacing:0.4px;}
+    .boostRow{display:flex; gap:8px; margin-top:6px; justify-content:center; flex-wrap:wrap;}
+    .boostChip{
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid #33407a88;
+      background:#0c1430cc;
+      color:var(--muted);
+    }
+    .boostChip.on{
+      color:#061018;
+      border-color:transparent;
+      background: linear-gradient(90deg, var(--accent), #7cdcff);
+      box-shadow: 0 10px 25px #00ffc533;
+      font-weight:1000;
+    }
+    .boostChip.combo.on{
+      background: linear-gradient(90deg, #ffd166, #ff6b8a);
+      box-shadow: 0 10px 25px #ffd16644;
+    }
+
+    /* Splash */
+    .splash {
+      position:fixed; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      pointer-events:auto;
+      background: radial-gradient(900px 600px at 50% 15%, #23347a88 0%, #0b1020f0 55%, #060816f6 100%);
+    }
+    .card {
+      width:min(900px, 92vw);
+      border-radius:22px;
+      border: 1px solid #31407a88;
+      background: linear-gradient(180deg, #121a33ee, #0b1126ee);
+      box-shadow: 0 25px 80px #00000088;
+      padding:22px;
+      position:relative;
+      overflow:hidden;
+    }
+    .goBanner{
+      display:none;
+      position:absolute;
+      top:0; left:0; right:0;
+      padding:10px 14px;
+      text-align:center;
+      font-weight:1100;
+      letter-spacing:1px;
+      background: linear-gradient(90deg, #ff6b8a, #ffd166);
+      color:#061018;
+      box-shadow: 0 14px 50px #00000066;
+    }
+    .goBanner small{
+      display:block;
+      font-weight:800;
+      letter-spacing:0.2px;
+      opacity:.9;
+      margin-top:4px;
+    }
+    .topRow{display:flex; gap:18px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-top:8px;}
+    .logo{display:flex; gap:12px; align-items:center;}
+    .badge{
+      width:44px; height:44px; border-radius:16px;
+      background: linear-gradient(135deg, #2fe0c8, #a56bff);
+      box-shadow: 0 16px 40px #00000066;
+      position:relative;
+    }
+    .badge:before{
+      content:"";
+      position:absolute; inset:10px 12px 10px 12px;
+      border-radius:10px;
+      background: #0b1020;
+      opacity:.35;
+    }
+    .brand h1{ margin:0; font-size:30px; letter-spacing:0.6px; }
+    .brand p{ margin:2px 0 0; color:var(--muted); font-size:13px; }
+    .grid{
+      margin-top:18px;
+      display:grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap:14px;
+    }
+    @media (max-width: 800px){ .grid{grid-template-columns:1fr;} }
+    .panel{
+      border-radius:18px;
+      border:1px solid #2d3b7288;
+      background: linear-gradient(180deg, #0f1733cc, #0a1024cc);
+      padding:16px;
+    }
+    .panel h3{margin:0 0 10px; font-size:14px; letter-spacing:0.4px; color:var(--muted); text-transform:uppercase;}
+    .choices{display:flex; gap:10px; flex-wrap:wrap;}
+    .choice{
+      flex:1 1 160px;
+      padding:12px;
+      border-radius:16px;
+      border:1px solid #2d3b7288;
+      background: #0a1127cc;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .08s ease, border-color .08s ease, background .08s ease;
+    }
+    .choice:hover{transform: translateY(-1px); border-color:#5070ff88;}
+    .choice.active{
+      border-color: transparent;
+      background: linear-gradient(90deg, #2fe0c8, #7cdcff);
+      color:#061018;
+      font-weight:1000;
+    }
+    .choice .name{font-weight:1000; margin-bottom:4px;}
+    .choice .desc{font-size:12px; color:var(--muted);}
+    .choice.active .desc{color:#0c2a2a;}
+    .controls{
+      display:grid; grid-template-columns:1fr; gap:8px; color:var(--muted); font-size:13px;
+    }
+    .kbd{
+      display:inline-block;
+      padding:2px 8px;
+      border-radius:10px;
+      border:1px solid #2d3b7288;
+      background:#0a1127cc;
+      color:var(--text);
+      font-weight:900;
+      margin:0 4px;
+      font-size:12px;
+    }
+    .startRow{
+      margin-top:14px;
+      display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+    }
+    .btn{
+      border:none;
+      cursor:pointer;
+      padding:12px 16px;
+      border-radius:16px;
+      font-weight:1100;
+      letter-spacing:0.4px;
+      color:#061018;
+      background: linear-gradient(90deg, var(--accent), #7cdcff);
+      box-shadow: 0 18px 55px #00ffc533;
+      transition: transform .08s ease;
+    }
+    .btn:hover{transform: translateY(-1px);}
+    .tiny{ color:var(--muted); font-size:12px; }
+    .tiny b{color:var(--text);}
+
+    /* Modal */
+    .modal {
+      position:fixed; inset:0;
+      display:none;
+      align-items:center; justify-content:center;
+      pointer-events:auto;
+      background: rgba(0,0,0,0.55);
+      backdrop-filter: blur(8px);
+    }
+    .modalCard{
+      width:min(560px, 92vw);
+      border-radius:22px;
+      border:1px solid #31407a88;
+      box-shadow: 0 25px 90px #000000aa;
+      overflow:hidden;
+      background: linear-gradient(180deg, #121a33ee, #0b1126ee);
+    }
+    .modalTop{
+      padding:14px 16px;
+      display:flex; align-items:center; justify-content:space-between;
+      border-bottom:1px solid #31407a55;
+      background: linear-gradient(90deg, #1b2550ee, #0d1533ee);
+    }
+    .modalTop .tag{
+      font-weight:1100;
+      letter-spacing:0.6px;
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      color:#061018;
+      background:#7cdcff;
+    }
+    .modalBody{ padding:18px 18px 16px; }
+    .qLine{
+      font-size:34px;
+      font-weight:1100;
+      letter-spacing:0.5px;
+      margin:0 0 10px;
+    }
+    .qHint{
+      margin:0 0 14px;
+      color:var(--muted);
+      font-size:13px;
+      line-height:1.35;
+    }
+    .answerRow{ display:flex; gap:10px; align-items:center; }
+    .answerInput{
+      flex:1;
+      padding:12px 12px;
+      border-radius:14px;
+      border:1px solid #31407a88;
+      background:#0a1127cc;
+      color:var(--text);
+      font-size:18px;
+      outline:none;
+    }
+    .answerInput:focus{
+      border-color:#7cdcffaa;
+      box-shadow: 0 0 0 4px #7cdcff22;
+    }
+    .submitBtn{
+      padding:12px 14px;
+      border-radius:14px;
+      border:none;
+      cursor:pointer;
+      font-weight:1100;
+      color:#061018;
+      background: linear-gradient(90deg, var(--accent), #7cdcff);
+      box-shadow: 0 14px 40px #00ffc533;
+    }
+    .feedback{ margin-top:10px; font-size:13px; color:var(--muted); min-height:18px; }
+    .barWrap{
+      margin-top:10px;
+      height:10px;
+      border-radius:999px;
+      border:1px solid #31407a88;
+      background:#0a1127cc;
+      overflow:hidden;
+    }
+    .barFill{
+      height:100%;
+      width:100%;
+      border-radius:999px;
+      background: linear-gradient(90deg, #2fe0c8, #7cdcff, #ffd166);
+      box-shadow: inset 0 0 16px rgba(255,255,255,0.25);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div class="ui">
+    <div class="hud" id="hud" style="display:none">
+      <div class="left">
+        <div class="pill stat"><span>Speed</span> <b id="spd">0</b></div>
+        <div class="pill stat"><span>Score</span> <b id="score">0</b></div>
+      </div>
+
+      <div class="centerTitle">
+        <div class="title"><b>Ninja Dash</b> — time <b id="time">0.0</b>s</div>
+        <div class="boostRow">
+          <div class="boostChip" id="bSpeed">Speed +</div>
+          <div class="boostChip" id="bJump">Jump +</div>
+          <div class="boostChip combo" id="bCombo">Combo</div>
+
+          <div class="boostChip" id="bDJ">Double Jump</div>
+          <div class="boostChip" id="bRope">Rope</div>
+          <div class="boostChip" id="bDash">Dash</div>
+          <div class="boostChip" id="bTJ">Triple Jump</div>
+        </div>
+      </div>
+
+      <div class="pill stat">
+        <span>Streak</span> <b id="streak">0</b>
+        <span style="margin-left:10px">Mistakes</span> <b id="miss">0</b>
+      </div>
+    </div>
+  </div>
+
+  <div class="splash" id="splash">
+    <div class="card">
+      <div class="goBanner" id="goBanner">
+        GAME OVER
+        <small id="goStats">Score: 0 • Time: 0.0s</small>
+      </div>
+
+      <div class="topRow">
+        <div class="logo">
+          <div class="badge"></div>
+          <div class="brand">
+            <h1>Ninja Dash</h1>
+            <p>Run, hop lanes, jump, slide — collide with questions to answer — unlock abilities via combo!</p>
+          </div>
+        </div>
+        <div class="tiny">Tip: fullscreen feels best.</div>
+      </div>
+
+      <div class="grid">
+        <div class="panel">
+          <h3>Level</h3>
+          <div class="choices" id="levelChoices">
+            <div class="choice active" data-level="nature">
+              <div class="name">Nature Run</div>
+              <div class="desc">Grassy hills + cozy city bursts.</div>
+            </div>
+            <div class="choice" data-level="night">
+              <div class="name">Night Neon</div>
+              <div class="desc">Neon city bursts, glowing accents.</div>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <h3>Character</h3>
+          <div class="choices" id="charChoices">
+            <div class="choice active" data-char="classic">
+              <div class="name">Classic Ninja</div>
+              <div class="desc">Black suit + teal scarf.</div>
+            </div>
+            <div class="choice" data-char="crimson">
+              <div class="name">Crimson</div>
+              <div class="desc">Red scarf + deeper shadows.</div>
+            </div>
+            <div class="choice" data-char="ice">
+              <div class="name">Ice</div>
+              <div class="desc">Cool tones, bright scarf.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Controls</h3>
+          <div class="controls">
+            <div><span class="kbd">↑</span>/<span class="kbd">Space</span>/<span class="kbd">W</span> Jump</div>
+            <div><span class="kbd">↓</span>/<span class="kbd">S</span> Slide / Drop</div>
+            <div><span class="kbd">←</span>/<span class="kbd">A</span> Lane Left • <span class="kbd">→</span>/<span class="kbd">D</span> Lane Right</div>
+            <div><span class="kbd">R</span> Rope (unlock at combo 10)</div>
+            <div><span class="kbd">Shift</span> + Left/Right Dash (unlock at combo 15)</div>
+            <div class="tiny">Answer popups: type + <b>Enter</b></div>
+          </div>
+
+          <div style="height:14px"></div>
+          <h3>Boosts</h3>
+          <div class="tiny">
+            <span style="color:var(--gate); font-weight:1100;">Add/Sub gate</span> → Speed boost 10s<br>
+            <span style="color:var(--box); font-weight:1100;">Mult/Div box</span> → Speed + Jump boost 10s<br>
+            Wrong answers → brief slowdown. Lose only by falling.
+          </div>
+
+          <div class="startRow">
+            <button class="btn" id="startBtn">Start Run</button>
+            <div class="tiny">Abilities unlock via combo.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="modal">
+    <div class="modalCard" id="mCard">
+      <div class="modalTop" id="mTop">
+        <div class="tag" id="mTag">QUESTION</div>
+        <div class="tiny" id="mTopRight">Press <b>Enter</b></div>
+      </div>
+      <div class="modalBody">
+        <div class="qLine" id="mLine">7 + 3 = ?</div>
+        <div class="qHint" id="mHint">Type your answer.</div>
+        <div class="answerRow" id="mAnswerRow">
+          <input class="answerInput" id="mInput" inputmode="numeric" autocomplete="off" />
+          <button class="submitBtn" id="mBtn">Submit</button>
+        </div>
+        <div class="barWrap" id="mBarWrap"><div class="barFill" id="mBar"></div></div>
+        <div class="feedback" id="mFeedback"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  let W = 0, H = 0, DPR = 1;
+  function resize(){
+    DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    W = Math.floor(window.innerWidth);
+    H = Math.floor(window.innerHeight);
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  window.addEventListener('resize', resize, {passive:true});
+  resize();
+
+  // UI
+  const splash = document.getElementById('splash');
+  const startBtn = document.getElementById('startBtn');
+  const hud = document.getElementById('hud');
+  const goBanner = document.getElementById('goBanner');
+  const goStats = document.getElementById('goStats');
+
+  const elSpd = document.getElementById('spd');
+  const elScore = document.getElementById('score');
+  const elTime = document.getElementById('time');
+  const elStreak = document.getElementById('streak');
+  const elMiss = document.getElementById('miss');
+
+  const chipSpeed = document.getElementById('bSpeed');
+  const chipJump = document.getElementById('bJump');
+  const chipCombo = document.getElementById('bCombo');
+  const chipDJ = document.getElementById('bDJ');
+  const chipRope = document.getElementById('bRope');
+  const chipDash = document.getElementById('bDash');
+  const chipTJ = document.getElementById('bTJ');
+
+  // Modal
+  const modal = document.getElementById('modal');
+  const mCard = document.getElementById('mCard');
+  const mTop = document.getElementById('mTop');
+  const mTag = document.getElementById('mTag');
+  const mTopRight = document.getElementById('mTopRight');
+  const mLine = document.getElementById('mLine');
+  const mHint = document.getElementById('mHint');
+  const mAnswerRow = document.getElementById('mAnswerRow');
+  const mInput = document.getElementById('mInput');
+  const mBtn = document.getElementById('mBtn');
+  const mFeedback = document.getElementById('mFeedback');
+  const mBarWrap = document.getElementById('mBarWrap');
+  const mBar = document.getElementById('mBar');
+
+  let selectedLevel = 'nature';
+  let selectedChar = 'classic';
+
+  function wireChoices(containerId, onPick){
+    const root = document.getElementById(containerId);
+    root.addEventListener('click', (e) => {
+      const card = e.target.closest('.choice');
+      if(!card) return;
+      [...root.querySelectorAll('.choice')].forEach(x => x.classList.remove('active'));
+      card.classList.add('active');
+      onPick(card.dataset);
+    });
+  }
+  wireChoices('levelChoices', (d) => selectedLevel = d.level);
+  wireChoices('charChoices', (d) => selectedChar = d.char);
+
+  let tPrev = performance.now();
+  let running = false;
+  let paused = false;
+
+  // simple seeded RNG for stable building windows
+  function hashToSeed(n){
+    n = (n ^ (n >>> 16)) >>> 0;
+    n = Math.imul(n, 2246822507) >>> 0;
+    n = (n ^ (n >>> 13)) >>> 0;
+    n = Math.imul(n, 3266489909) >>> 0;
+    return (n ^ (n >>> 16)) >>> 0;
+  }
+  function mulberry32(seed){
+    let t = seed >>> 0;
+    return function(){
+      t += 0x6D2B79F5;
+      let x = Math.imul(t ^ (t >>> 15), 1 | t);
+      x ^= x + Math.imul(x ^ (x >>> 7), 61 | x);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const state = {
+    elapsed: 0,
+    score: 0,
+    streak: 0,
+    mistakes: 0,
+
+    speedScale: 0.75,
+    baseSpeed: 520,
+    speed: 520,
+    speedBoostT: 0,
+    jumpBoostT: 0,
+    slowBump: 0,
+
+    gravity: 2600,
+    jumpVel: 980,
+    jumpVelBoosted: 1220,
+
+    groundY: 0,
+    groundH: 0,
+
+    obstacles: [],
+    particles: [],
+    fireflies: [],
+
+    nextQuestion: 0,
+    nextEnv: 0,
+    nextGap: 0,
+    queuedPreGapQuestion: false,
+
+    // city segments: always on a timer now
+    cityModeT: 0,
+    nextCityStart: 0,
+
+    // abilities (permanent once unlocked)
+    abilities: {
+      doubleJump: false,
+      rope: false,
+      dash: false,
+      tripleJump: false,
+    },
+    shownUnlock: {
+      doubleJump: false,
+      rope: false,
+      dash: false,
+      tripleJump: false,
+    },
+    maxJumps: 1,
+
+    ropeAction: null,
+    zipRide: null,
+
+    gameOver: false
+  };
+
+  const player = {
+    x: 0,         // will be lane-driven
+    y: 0,
+    w: 46,
+    h: 62,
+    vy: 0,
+    onGround: true,
+    sliding: false,
+    slideT: 0,
+    animT: 0,
+
+    // lane system
+    baseX: 0,         // shifted right by ~3 widths
+    lane: 0,          // -2..+2
+    laneTarget: 0,
+    laneMove: null,
+    laneSpacing: 0,
+    hopT: 0,
+    hopDur: 0,
+    hopAmp: 0,
+  };
+
+  function randInt(a,b){ return (a + Math.floor(Math.random()*(b-a+1))); }
+  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+  function easeOutCubic(t){ return 1 - Math.pow(1-t,3); }
+  function lerp(a,b,t){ return a + (b-a)*t; }
+
+  function resetGame(){
+    state.elapsed = 0;
+    state.score = 0;
+    state.streak = 0;
+    state.mistakes = 0;
+
+    state.speedBoostT = 0;
+    state.jumpBoostT = 0;
+    state.slowBump = 0;
+
+    state.obstacles.length = 0;
+    state.particles.length = 0;
+
+    // lane defaults
+    player.laneSpacing = player.w;                 // ~one character width between lanes
+    player.baseX = 140 + player.w * 3;            // shift right by ~3 character widths
+    player.lane = 0;
+    player.laneTarget = 0;
+    player.laneMove = null;
+
+    // set base x now
+    player.x = player.baseX;
+
+    player.vy = 0;
+    player.onGround = true;
+    player.sliding = false;
+    player.slideT = 0.35;
+    player.animT = 0;
+
+    player.hopT = 0;
+    player.hopDur = 0;
+    player.hopAmp = 0;
+
+    state.groundH = Math.max(90, Math.floor(H * 0.16));
+    state.groundY = H - state.groundH;
+
+    // questions (still ~50% fewer)
+    state.nextQuestion = 2.8;
+    state.nextEnv = 1.6;
+    state.nextGap = 4.2;
+    state.queuedPreGapQuestion = false;
+
+    // city: guaranteed schedule
+    state.cityModeT = 0;
+    state.nextCityStart = 10 + Math.random()*6;   // first city fairly soon
+
+    // abilities reset each RUN? You asked: keep abilities only within a run (that’s what games usually do).
+    // If you want them to persist across runs, say so and I’ll store them outside resetGame().
+    state.abilities = { doubleJump:false, rope:false, dash:false, tripleJump:false };
+    state.shownUnlock = { doubleJump:false, rope:false, dash:false, tripleJump:false };
+    state.maxJumps = 1;
+
+    state.ropeAction = null;
+    state.zipRide = null;
+
+    state.gameOver = false;
+
+    // fireflies
+    state.fireflies = [];
+    const n = (selectedLevel === 'night') ? 18 : 10;
+    for(let i=0;i<n;i++){
+      state.fireflies.push({
+        x: Math.random()*W,
+        y: Math.random()*(H*0.55),
+        r: 1.5 + Math.random()*2.5,
+        vx: (Math.random()*18 - 9),
+        vy: (Math.random()*10 - 5),
+        phase: Math.random()*Math.PI*2
+      });
+    }
+  }
+
+  function updatePlayerX(dt){
+    // while zipline riding, player.x is driven by zipRide
+    if(state.zipRide) return;
+
+    const laneX = player.baseX + player.lane * player.laneSpacing;
+
+    if(player.laneMove){
+      player.laneMove.t += dt;
+      const u = clamp(player.laneMove.t / player.laneMove.dur, 0, 1);
+      const e = easeOutCubic(u);
+      const x = lerp(player.laneMove.fromX, player.laneMove.toX, e);
+      player.x = x;
+      if(u >= 1){
+        player.laneMove = null;
+        player.x = laneX;
+      }
+    } else {
+      player.x = laneX;
+    }
+  }
+
+  function startLaneMove(toLane, isDash){
+    toLane = clamp(toLane, -2, 2);
+    if(state.zipRide) return;
+    if(toLane === player.lane) return;
+
+    const fromX = player.baseX + player.lane * player.laneSpacing;
+    const toX   = player.baseX + toLane * player.laneSpacing;
+
+    player.lane = toLane;
+    player.laneTarget = toLane;
+
+    player.laneMove = {
+      t: 0,
+      dur: isDash ? 0.12 : 0.18,  // dash faster
+      fromX, toX
+    };
+
+    // cute hop (visual-only)
+    player.hopT = 0;
+    player.hopDur = isDash ? 0.16 : 0.22;
+    player.hopAmp = isDash ? 14 : 10;
+
+    addParticles(fromX + player.w*0.5, player.y + player.h - 10, isDash ? 10 : 6, isDash ? 'dash' : 'lane');
+  }
+
+  function laneLeft(isDash=false){
+    startLaneMove(player.lane - 1, isDash);
+  }
+  function laneRight(isDash=false){
+    startLaneMove(player.lane + 1, isDash);
+  }
+  function laneDashTo(dir){
+    // dir: -1 left, +1 right
+    const target = (dir > 0) ? 2 : -2;
+    startLaneMove(target, true);
+  }
+
+  function spendJump(){
+    if(state.maxJumps <= 0) return false;
+    if(player.jumpsLeft <= 0) return false;
+    player.jumpsLeft--;
+    return true;
+  }
+
+  function recalcMaxJumps(){
+    if(state.abilities.tripleJump) state.maxJumps = 3;
+    else if(state.abilities.doubleJump) state.maxJumps = 2;
+    else state.maxJumps = 1;
+  }
+
+  function resetJumps(){
+    recalcMaxJumps();
+    player.jumpsLeft = state.maxJumps;
+  }
+
+  function jump(){
+    if(paused || state.gameOver) return;
+
+    // jumping off zipline
+    if(state.zipRide){
+      // detach then jump
+      const v = (state.jumpBoostT > 0) ? state.jumpVelBoosted : state.jumpVel;
+      state.zipRide = null;
+      player.vy = -v;
+      player.onGround = false;
+      resetJumps();
+      // we already consumed a "jump" feel — so set remaining jumps to max-1
+      player.jumpsLeft = Math.max(0, state.maxJumps - 1);
+      return;
+    }
+
+    if(state.ropeAction) return;
+
+    if(!spendJump()) return;
+
+    const v = (state.jumpBoostT > 0) ? state.jumpVelBoosted : state.jumpVel;
+    player.vy = -v;
+    player.onGround = false;
+    player.sliding = false;
+  }
+
+  function slideOrDrop(){
+    if(paused || state.gameOver) return;
+
+    // drop from zipline
+    if(state.zipRide){
+      state.zipRide = null;
+      player.onGround = false;
+      player.vy = 0;
+      return;
+    }
+
+    if(state.ropeAction) return;
+    if(!player.onGround) return;
+    player.sliding = true;
+    player.slideT = 0.35;
+  }
+
+  function nearestRopeTarget(){
+    if(!state.abilities.rope) return null;
+    const range = 220;
+    let target = null;
+    let bestDx = 1e9;
+
+    const pr = playerRect();
+
+    for(const o of state.obstacles){
+      if(o.type !== 'building' && o.type !== 'platform' && o.type !== 'zipline') continue;
+
+      const dx = o.x - (pr.x + pr.w);
+      if(dx < -14 || dx > range) continue;
+
+      // target top y rules
+      if(o.type === 'zipline'){
+        // must be above you
+        if(o.y > pr.y + pr.h - 20) continue;
+      } else {
+        // building/platform top should not be far below you
+        const topY = o.y;
+        if(topY > pr.y + pr.h + 50) continue;
+      }
+
+      if(dx < bestDx){
+        bestDx = dx;
+        target = o;
+      }
+    }
+    return target;
+  }
+
+  function tryRope(){
+    if(paused || state.gameOver) return;
+    if(!state.abilities.rope) return;
+    if(state.ropeAction || state.zipRide) return;
+
+    const target = nearestRopeTarget();
+    if(!target) return;
+
+    const pr = playerRect();
+    const px = pr.x + pr.w*0.85;
+    const py = pr.y + pr.h*0.35;
+
+    if(target.type === 'zipline'){
+      // attach to hoop area and begin ride
+      const anchorX = clamp(px + 40, target.x + 22, target.x + target.w - 22);
+      const anchorPos = anchorX - target.x;
+      state.ropeAction = {
+        t: 0,
+        dur: 0.30,
+        targetObj: target,
+        startX: px,
+        startY: py,
+        targetX: target.x + anchorPos,
+        targetY: target.y + 6,
+        zipAnchorPos: anchorPos
+      };
+      addParticles(px, py, 18, 'rope');
+      return;
+    }
+
+    // building/platform: land on top
+    const roofY = target.y - player.h;
+    state.ropeAction = {
+      t: 0,
+      dur: 0.38,
+      targetObj: target,
+      startY: player.y,
+      targetY: roofY
+    };
+    player.vy = 0;
+    player.onGround = false;
+    player.sliding = false;
+    addParticles(px, py, 18, 'rope');
+  }
+
+  // Controls: arrows + WASD + dash (Shift+Left/Right)
+  window.addEventListener('keydown', (e) => {
+    if(!running) return;
+
+    if(paused){
+      if(e.key === 'Enter'){
+        if(activeModalMode === 'question') submitAnswer();
+        else closeModal(); // unlock/info
+        e.preventDefault();
+      }
+      return;
+    }
+    if(state.gameOver) return;
+
+    const k = e.key;
+
+    // Lane movement (A/D or arrows)
+    if(k === 'ArrowLeft' || k === 'a' || k === 'A'){
+      if(state.abilities.dash && e.shiftKey){
+        laneDashTo(-1);
+      } else {
+        laneLeft(false);
+      }
+      e.preventDefault();
+    }
+    if(k === 'ArrowRight' || k === 'd' || k === 'D'){
+      if(state.abilities.dash && e.shiftKey){
+        laneDashTo(1);
+      } else {
+        laneRight(false);
+      }
+      e.preventDefault();
+    }
+
+    // Jump (W, Space, ArrowUp)
+    if(k === 'ArrowUp' || k === ' ' || k === 'w' || k === 'W'){
+      jump(); e.preventDefault();
+    }
+
+    // Slide/Drop (S, ArrowDown)
+    if(k === 'ArrowDown' || k === 's' || k === 'S'){
+      slideOrDrop(); e.preventDefault();
+    }
+
+    // Rope
+    if(k === 'r' || k === 'R'){
+      tryRope(); e.preventDefault();
+    }
+  }, {passive:false});
+
+  // Questions (subtraction non-negative)
+  function makeAddSub(){
+    let a = randInt(1,10);
+    let b = randInt(1,10);
+    const isAdd = Math.random() < 0.6;
+    let op = isAdd ? '+' : '-';
+    if(!isAdd && b > a){ [a,b] = [b,a]; }
+    const ans = isAdd ? (a+b) : (a-b);
+    return {a,b,op,ans, kind:'addsub'};
+  }
+
+  function makeMulDiv(){
+    const isMul = Math.random() < 0.6;
+    let op = isMul ? '×' : '÷';
+    let a,b,ans;
+    if(isMul){
+      a = randInt(1,10);
+      b = randInt(1,10);
+      ans = a*b;
+    }else{
+      b = randInt(1,10);
+      ans = randInt(1,10);
+      a = b * ans;
+    }
+    return {a,b,op,ans, kind:'muldiv'};
+  }
+
+  function spawnAddGate(){
+    const q = makeAddSub();
+    state.obstacles.push({ type:'gate', x: W + 60, y: 0, w: 170, h: H, q, hit:false });
+  }
+
+  function spawnMulBox(preGap=false){
+    const q = makeMulDiv();
+    const w = 170, h = 120;
+    let y;
+    if(preGap) y = state.groundY - 220;
+    else {
+      const pick = Math.random();
+      if(pick < 0.33) y = state.groundY - 140;
+      else if(pick < 0.66) y = state.groundY - 240;
+      else y = state.groundY - 320;
+    }
+    state.obstacles.push({ type:'box', x: W + 80, y, w, h, q, hit:false });
+  }
+
+  function spawnGap(big=false){
+    const w = big ? 250 : 165;
+    state.obstacles.push({ type:'gap', x: W + 90, y: state.groundY, w, h: state.groundH, big });
+  }
+
+  // Platforms: wide, less frequent
+  function spawnPlatform(){
+    const w = randInt(300, 520);
+    const h = 18;
+    const y = state.groundY - randInt(120, 320);
+    state.obstacles.push({ type:'platform', x: W + 90, y, w, h });
+  }
+
+  function spawnOrb(){
+    state.obstacles.push({
+      type:'orb',
+      x: W + 90,
+      y: state.groundY - randInt(120, 300),
+      r: 10 + Math.random()*6,
+      t: Math.random()*Math.PI*2,
+      hit:false
+    });
+  }
+
+  // Zipline: long bar near top (rope-able)
+  function spawnZipline(){
+    const w = randInt(520, 860);
+    const y = randInt(Math.floor(H*0.16), Math.floor(H*0.28));
+    state.obstacles.push({ type:'zipline', x: W + 120, y, w, h: 10 });
+  }
+
+  function buildBuildingWindows(o){
+    const cols = Math.max(3, Math.floor(o.w / 44));
+    const rows = Math.max(4, Math.floor(o.h / 52));
+    const rng = mulberry32(o.seedInt);
+    o.win = { cols, rows, lit: [] };
+    for(let r=0;r<rows;r++){
+      const row = [];
+      for(let c=0;c<cols;c++){
+        const base = (selectedLevel === 'night') ? 0.42 : 0.28;
+        const p = base + (rng()*0.18 - 0.08);
+        row.push(rng() < p);
+      }
+      o.win.lit.push(row);
+    }
+  }
+
+  function spawnBuildingCluster(){
+    const n = randInt(4,6);
+    let x = W + 140;
+    for(let i=0;i<n;i++){
+      const w = randInt(150, 220);
+      const h = randInt(240, 420);
+      const seedInt = hashToSeed((state.elapsed*1000|0) + i*99991 + (Math.random()*1e9|0));
+      const b = { type:'building', x, y: state.groundY - h, w, h, style: selectedLevel, seedInt };
+      buildBuildingWindows(b);
+      state.obstacles.push(b);
+
+      if(Math.random() < 0.55){
+        state.obstacles.push({
+          type:'orb',
+          x: x + w*0.5,
+          y: (state.groundY - h) - randInt(40, 90),
+          r: 10 + Math.random()*6,
+          t: Math.random()*Math.PI*2,
+          hit:false
+        });
+      }
+
+      x += w + randInt(18, 42);
+    }
+  }
+
+  function rectsOverlap(ax,ay,aw,ah,bx,by,bw,bh){
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  function playerRect(){
+    const baseH = player.h;
+    const slideH = 38;
+    const h = player.sliding ? slideH : baseH;
+    const y = player.y + (baseH - h);
+    return {x: player.x, y, w: player.w, h};
+  }
+
+  function addParticles(x,y,count,kind){
+    for(let i=0;i<count;i++){
+      state.particles.push({
+        x, y,
+        vx: (Math.random()*260 - 130),
+        vy: (Math.random()*260 - 210),
+        life: 0.55 + Math.random()*0.65,
+        t: 0,
+        kind
+      });
+    }
+  }
+
+  function applyCorrect(type){
+    state.streak++;
+    state.score += 10 + Math.min(20, state.streak);
+
+    if(type === 'gate'){
+      state.speedBoostT = 10;
+      addParticles(player.x+player.w, player.y+player.h-10, 16, 'speed');
+    }else if(type === 'box'){
+      state.speedBoostT = 10;
+      state.jumpBoostT = 10;
+      addParticles(player.x+player.w, player.y+player.h-10, 22, 'power');
+    }
+
+    checkUnlocks();
+  }
+
+  function applyWrong(){
+    state.streak = 0;
+    state.mistakes++;
+    state.slowBump = 1.9;
+    addParticles(player.x+player.w, player.y+player.h-10, 18, 'wrong');
+  }
+
+  // Ability unlocking by combo (5/10/15/20). Keep abilities once gained.
+  function unlockAbility(key, title, msg){
+    state.abilities[key] = true;
+    recalcMaxJumps();
+    if(!state.shownUnlock[key]){
+      state.shownUnlock[key] = true;
+      openInfoModal(title, msg, true);
+    }
+  }
+
+  function checkUnlocks(){
+    const s = state.streak;
+
+    if(s >= 5 && !state.abilities.doubleJump){
+      unlockAbility('doubleJump',
+        'Ability Unlocked: Double Jump!',
+        'You can now jump twice before landing.\n\nPress ENTER to keep running.'
+      );
+      resetJumps();
+    }
+    if(s >= 10 && !state.abilities.rope){
+      unlockAbility('rope',
+        'Ability Unlocked: Rope!',
+        'Press R near buildings, platforms, or ziplines to latch with a glowing rope.\n\nPress ENTER to keep running.'
+      );
+    }
+    if(s >= 15 && !state.abilities.dash){
+      unlockAbility('dash',
+        'Ability Unlocked: Dash!',
+        'Hold SHIFT and tap Left/Right to dash across lanes quickly.\n\nPress ENTER to keep running.'
+      );
+    }
+    if(s >= 20 && !state.abilities.tripleJump){
+      unlockAbility('tripleJump',
+        'Ability Unlocked: Triple Jump!',
+        'You can now jump three times before landing.\n\nPress ENTER to keep running.'
+      );
+      resetJumps();
+    }
+  }
+
+  function roundRect(x,y,w,h,r){
+    r = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+
+  function getGroundColor(){ return (selectedLevel === 'night') ? '#07120f' : '#0d1910'; }
+
+  function ninjaPalette(){
+    if(selectedChar === 'crimson') return {body:'#0a0d16', scarf:'#ff5a76', eye:'#d7f7ff', shadow:'#00000066'};
+    if(selectedChar === 'ice') return {body:'#0b1020', scarf:'#7cdcff', eye:'#eaf0ff', shadow:'#00000055'};
+    return {body:'#0a0d16', scarf:'#2fe0c8', eye:'#eaf0ff', shadow:'#00000066'};
+  }
+
+  function drawMoon(){
+    const isNight = (selectedLevel === 'night');
+    const x = W * 0.80, y = H * 0.18;
+    const r = Math.min(W,H) * 0.07;
+
+    ctx.save();
+    ctx.globalAlpha = isNight ? 0.95 : 0.65;
+
+    const g = ctx.createRadialGradient(x, y, r*0.15, x, y, r*2.2);
+    g.addColorStop(0, '#eaf0ff');
+    g.addColorStop(0.25, '#cfe7ffcc');
+    g.addColorStop(0.55, '#7cdcff55');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x,y,r*2.1,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.globalAlpha = isNight ? 0.95 : 0.55;
+    ctx.fillStyle = '#eaf0ff';
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFireflies(dt){
+    for(const f of state.fireflies){
+      f.phase += dt * (0.9 + Math.random()*0.4);
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+
+      if(f.x < -20) f.x = W + 20;
+      if(f.x > W + 20) f.x = -20;
+      if(f.y < 20) f.y = H*0.55;
+      if(f.y > H*0.55) f.y = 20;
+
+      const pulse = 0.35 + 0.65 * (0.5 + 0.5*Math.sin(f.phase));
+      ctx.globalAlpha = (selectedLevel === 'night' ? 0.75 : 0.35) * pulse;
+
+      const gx = f.x, gy = f.y;
+      const gr = f.r * 5.5;
+      const g = ctx.createRadialGradient(gx,gy, 0.5, gx,gy, gr);
+      g.addColorStop(0, '#ffd166');
+      g.addColorStop(0.35, '#ffd16666');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(gx,gy,gr,0,Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawBackground(dt){
+    const isNight = (selectedLevel === 'night');
+    const g = ctx.createLinearGradient(0,0,0,H);
+    if(isNight){ g.addColorStop(0, '#070b1f'); g.addColorStop(1, '#050714'); }
+    else { g.addColorStop(0, '#0c1632'); g.addColorStop(1, '#071026'); }
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
+
+    drawMoon();
+    drawFireflies(dt);
+
+    // hills
+    const t = state.elapsed;
+    const s = (state.speed || 520) / 520;
+    const px1 = (t * 40 * s) % (W+400);
+    const px2 = (t * 70 * s) % (W+600);
+
+    function hills(baseY, amp, fillCol, scroll, glowCol){
+      ctx.fillStyle = fillCol;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, baseY);
+      const pts = [];
+      for(let x=0; x<=W; x+=32){
+        const y = baseY + Math.sin((x+scroll)*0.008) * amp + Math.sin((x+scroll)*0.004)*amp*0.5;
+        pts.push([x,y]);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, baseY);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.save();
+      ctx.globalAlpha = isNight ? 0.35 : 0.18;
+      ctx.strokeStyle = glowCol;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = glowCol;
+      ctx.shadowBlur = isNight ? 14 : 10;
+      ctx.beginPath();
+      ctx.moveTo(0, baseY);
+      for(const [x,y] of pts) ctx.lineTo(x,y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if(isNight){
+      hills(H*0.62, 26, '#0b1536', px1, '#7cdcff');
+      hills(H*0.68, 22, '#08102a', px2, '#2fe0c8');
+    }else{
+      hills(H*0.62, 30, '#0b1e3b', px1, '#cfe7ff');
+      hills(H*0.68, 24, '#07172e', px2, '#7cdcff');
+    }
+
+    // ground
+    ctx.fillStyle = getGroundColor();
+    ctx.fillRect(0, state.groundY, W, state.groundH);
+
+    // grass strip
+    ctx.fillStyle = isNight ? '#2fdcaa' : '#3ee27a';
+    ctx.globalAlpha = 0.18;
+    ctx.fillRect(0, state.groundY, W, 10);
+    ctx.globalAlpha = 1;
+
+    // grass strokes
+    ctx.globalAlpha = 0.16;
+    ctx.strokeStyle = '#bfffe0';
+    ctx.lineWidth = 2;
+    const stride = 24;
+    const off = (t * (state.speed||520) * 0.04) % stride;
+    for(let x=-stride; x<W+stride; x+=stride){
+      ctx.beginPath();
+      ctx.moveTo(x - off, state.groundY + 6);
+      ctx.lineTo(x - off + 8, state.groundY + 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawComboAura(){
+    const s = state.streak;
+    if(s < 3) return;
+    const k = clamp((s - 2) / 7, 0, 1);
+    const cx = player.x + player.w*0.5;
+    const cy = player.y + player.h*0.55;
+    const R = 48 + k*36;
+
+    ctx.save();
+    ctx.globalAlpha = 0.25 + k*0.35;
+    const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, R);
+    grad.addColorStop(0, '#ffd166');
+    grad.addColorStop(0.35, '#ff6b8a88');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawRopeHint(){
+    if(!state.abilities.rope) return;
+    if(paused || state.gameOver) return;
+    if(state.ropeAction) return;
+
+    const target = nearestRopeTarget();
+    if(!target) return;
+
+    const x = player.x + player.w*0.5;
+    const y = player.y - 18;
+
+    ctx.save();
+    ctx.globalAlpha = 0.95;
+
+    const g = ctx.createRadialGradient(x, y, 2, x, y, 26);
+    g.addColorStop(0, '#7cdcff');
+    g.addColorStop(0.35, '#a56bff88');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, 26, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.shadowColor = '#7cdcff';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#0a1127cc';
+    roundRect(x-14, y-14, 28, 26, 10);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#7cdcffaa';
+    ctx.lineWidth = 2;
+    roundRect(x-14, y-14, 28, 26, 10);
+    ctx.stroke();
+
+    ctx.fillStyle = '#eaf0ff';
+    ctx.font = '1100 16px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('R', x, y-1);
+
+    ctx.restore();
+  }
+
+  function drawPlayer(){
+    const pal = ninjaPalette();
+    const baseH = player.h;
+    const slideH = 38;
+    const drawH = player.sliding ? slideH : baseH;
+
+    // visual hop offset (lane “cute jump”)
+    let hopY = 0;
+    if(player.hopT < player.hopDur && player.hopDur > 0){
+      const u = clamp(player.hopT / player.hopDur, 0, 1);
+      const arc = Math.sin(u * Math.PI);
+      hopY = -arc * player.hopAmp;
+    }
+
+    const drawY = (player.y + hopY) + (baseH - drawH);
+
+    drawComboAura();
+
+    // shadow
+    ctx.fillStyle = pal.shadow;
+    ctx.beginPath();
+    ctx.ellipse(player.x + player.w*0.5, state.groundY + 12, player.w*0.55, 10, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // body
+    ctx.fillStyle = pal.body;
+    roundRect(player.x, drawY, player.w, drawH, 12);
+    ctx.fill();
+
+    // scarf
+    ctx.fillStyle = pal.scarf;
+    const scarfY = drawY + (player.sliding ? 10 : 16);
+    roundRect(player.x + 6, scarfY, player.w - 12, 10, 8);
+    ctx.fill();
+
+    // face visor
+    ctx.fillStyle = '#0b1020';
+    roundRect(player.x + 10, scarfY - 12, player.w - 20, 10, 6);
+    ctx.fill();
+
+    // eyes
+    ctx.fillStyle = pal.eye;
+    const blink = (Math.sin(player.animT*18) > 0.98) ? 1 : 0;
+    if(!blink){
+      ctx.fillRect(player.x + 16, scarfY - 8, 6, 2);
+      ctx.fillRect(player.x + player.w - 22, scarfY - 8, 6, 2);
+    }else{
+      ctx.fillRect(player.x + 16, scarfY - 7, 6, 1);
+      ctx.fillRect(player.x + player.w - 22, scarfY - 7, 6, 1);
+    }
+
+    // legs (faster)
+    const run = player.onGround ? Math.sin(player.animT*28) : 0;
+    ctx.strokeStyle = '#050816';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    const legY = drawY + drawH;
+    ctx.beginPath();
+    ctx.moveTo(player.x + 16, legY - 2);
+    ctx.lineTo(player.x + 10 + run*7, legY + 14);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(player.x + player.w - 16, legY - 2);
+    ctx.lineTo(player.x + player.w - 10 - run*7, legY + 14);
+    ctx.stroke();
+  }
+
+  function getCss(name, fallback){
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fallback;
+  }
+
+  // No text on question blocks
+  function drawGate(o){
+    const col = getCss('--gate', '#2fe0c8');
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = col;
+    roundRect(o.x, 0, o.w, H, 18);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = '#061018';
+    roundRect(o.x+10, 12, o.w-20, H-24, 14);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.save();
+    ctx.globalAlpha = 0.30;
+    ctx.fillStyle = '#eaf0ff';
+    for(let i=0;i<6;i++){
+      const yy = (H*0.18) + i*(H*0.10);
+      ctx.fillRect(o.x+20, yy, o.w-40, 2);
+    }
+    ctx.restore();
+  }
+
+  function drawBox(o){
+    const col = getCss('--box', '#a56bff');
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = col;
+    roundRect(o.x, o.y, o.w, o.h, 18);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = '#061018';
+    roundRect(o.x+10, o.y+10, o.w-20, o.h-20, 14);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#eaf0ff';
+    ctx.fillRect(o.x+18, o.y+18, o.w-36, 2);
+    ctx.restore();
+  }
+
+  function drawGap(o){
+    ctx.fillStyle = '#050816';
+    ctx.fillRect(o.x, state.groundY, o.w, state.groundH);
+
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#cfe7ff';
+    ctx.fillRect(o.x-2, state.groundY, 2, 12);
+    ctx.fillRect(o.x+o.w, state.groundY, 2, 12);
+    ctx.globalAlpha = 1;
+
+    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 3;
+    for(let i=0;i<6;i++){
+      const sx = o.x + i*(o.w/6);
+      ctx.beginPath();
+      ctx.moveTo(sx, state.groundY + 8);
+      ctx.lineTo(sx + 18, state.groundY + 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawPlatform(o){
+    ctx.globalAlpha = 0.96;
+    ctx.fillStyle = '#203153';
+    roundRect(o.x, o.y, o.w, o.h, 12);
+    ctx.fill();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = '#7cdcff';
+    ctx.fillRect(o.x, o.y, o.w, 3);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawOrb(o, dt){
+    o.t += dt*2.2;
+    const pulse = 0.6 + 0.4*Math.sin(o.t);
+    const r = o.r * (0.9 + 0.15*pulse);
+
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    const g = ctx.createRadialGradient(o.x, o.y, 2, o.x, o.y, r*4.5);
+    g.addColorStop(0, '#ffd166');
+    g.addColorStop(0.35, '#ffd16666');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, r*4.5, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawZipline(o){
+    const col = getCss('--zip', '#7cdcff');
+    ctx.save();
+    ctx.globalAlpha = 0.95;
+
+    // glow
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(o.x, o.y);
+    ctx.lineTo(o.x + o.w, o.y);
+    ctx.stroke();
+
+    // core
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#0a1127cc';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(o.x, o.y);
+    ctx.lineTo(o.x + o.w, o.y);
+    ctx.stroke();
+
+    // hoops
+    function hoop(cx){
+      ctx.save();
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, o.y, 16, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = '#0a1127cc';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, o.y, 16, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    hoop(o.x);
+    hoop(o.x + o.w);
+
+    ctx.restore();
+  }
+
+  function drawBuilding(o){
+    const night = (o.style === 'night');
+    const base = night ? '#0c1430' : '#111d14';
+    const edge = night ? '#1d2a63' : '#1e2e1a';
+    const winOn = night ? '#7cdcff' : '#ffd166';
+    const winOff = night ? '#0a1024' : '#0b1020';
+
+    ctx.save();
+    ctx.globalAlpha = 0.98;
+
+    ctx.fillStyle = base;
+    roundRect(o.x, o.y, o.w, o.h, 18);
+    ctx.fill();
+
+    ctx.globalAlpha = night ? 0.55 : 0.22;
+    ctx.strokeStyle = night ? '#7cdcff' : '#cfe7ff';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = night ? '#7cdcff' : '#cfe7ff';
+    ctx.shadowBlur = night ? 18 : 12;
+    ctx.beginPath();
+    ctx.moveTo(o.x+12, o.y+10);
+    ctx.lineTo(o.x+o.w-12, o.y+10);
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = edge;
+    ctx.fillRect(o.x+10, o.y+22, o.w-20, 6);
+
+    const cols = o.win.cols;
+    const rows = o.win.rows;
+    const padX = 14, padY = 36;
+    const gapX = 10, gapY = 12;
+    const ww = (o.w - padX*2 - gapX*(cols-1)) / cols;
+    const wh = 16;
+
+    for(let r=0;r<rows;r++){
+      for(let c=0;c<cols;c++){
+        const x = o.x + padX + c*(ww+gapX);
+        const y = o.y + padY + r*(wh+gapY);
+        if(y+wh > o.y+o.h-18) continue;
+
+        const lit = o.win.lit[r][c];
+        ctx.globalAlpha = lit ? 0.65 : 0.14;
+        ctx.fillStyle = lit ? winOn : winOff;
+        roundRect(x, y, ww, wh, 6);
+        ctx.fill();
+      }
+    }
+
+    if(night && (o.seedInt % 3 === 0)){
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#a56bff';
+      roundRect(o.x + o.w*0.15, o.y + o.h*0.22, o.w*0.70, 18, 10);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = '#eaf0ff';
+      ctx.fillRect(o.x + o.w*0.18, o.y + o.h*0.22 + 7, o.w*0.64, 2);
+    }
+
+    ctx.restore();
+  }
+
+  function drawRopeLine(){
+    if(!state.ropeAction) return;
+    const a = state.ropeAction;
+    const b = a.targetObj;
+    if(!b) return;
+
+    let ax, ay;
+    if(b.type === 'zipline'){
+      ax = a.targetX;
+      ay = a.targetY;
+    } else {
+      ax = b.x + 16;
+      ay = b.y + 12;
+    }
+
+    const px = player.x + player.w*0.85;
+    const py = player.y + player.h*0.35;
+
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#7cdcff';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#7cdcff';
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    const mx = (px + ax) / 2;
+    const my = Math.min(py, ay) - 50;
+    ctx.quadraticCurveTo(mx, my, ax, ay);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawParticles(dt){
+    for(let i=state.particles.length-1;i>=0;i--){
+      const p = state.particles[i];
+      p.t += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 900 * dt;
+      const a = Math.max(0, 1 - p.t/p.life);
+      if(a <= 0){ state.particles.splice(i,1); continue; }
+      ctx.globalAlpha = a * 0.9;
+
+      if(p.kind === 'speed') ctx.fillStyle = '#2fe0c8';
+      else if(p.kind === 'power') ctx.fillStyle = '#7cdcff';
+      else if(p.kind === 'rope') ctx.fillStyle = '#a56bff';
+      else if(p.kind === 'dash') ctx.fillStyle = '#ffd166';
+      else if(p.kind === 'lane') ctx.fillStyle = '#cfe7ff';
+      else ctx.fillStyle = '#ff6b8a';
+
+      ctx.fillRect(p.x, p.y, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ===== Modal logic =====
+  let activeModalMode = 'question';
+  let currentQObstacle = null;
+  let modalTimerMax = 12.0;
+  let modalTimerLeft = 12.0;
+
+  function themeModal(kind){
+    const night = selectedLevel === 'night';
+    const bg = night ? 'linear-gradient(180deg, #101a3eee, #070a18ee)' : 'linear-gradient(180deg, #121a33ee, #0b1126ee)';
+    const topBg = night ? 'linear-gradient(90deg, #1d2a63ee, #101a3eee)' : 'linear-gradient(90deg, #1b2550ee, #0d1533ee)';
+    const tagCol = (kind === 'addsub') ? '#2fe0c8' : (kind === 'muldiv') ? '#a56bff' : '#ffd166';
+    return {bg, topBg, tagCol};
+  }
+
+  function openQuestionModal(obstacle){
+    if(paused || state.gameOver) return;
+    paused = true;
+    activeModalMode = 'question';
+    currentQObstacle = obstacle;
+
+    const th = themeModal(obstacle.q.kind);
+    mCard.style.background = th.bg;
+    mTop.style.background = th.topBg;
+    mTag.style.background = th.tagCol;
+
+    mTopRight.innerHTML = 'Press <b>Enter</b>';
+    mAnswerRow.style.display = 'flex';
+    mBarWrap.style.display = 'block';
+    mBtn.textContent = 'Submit';
+
+    mTag.textContent = (obstacle.type === 'gate') ? 'ADD / SUB' : 'MULT / DIV';
+    const q = obstacle.q;
+    mLine.textContent = `${q.a} ${q.op} ${q.b} = ?`;
+    mHint.textContent =
+      obstacle.type === 'gate'
+        ? 'Correct → 10s speed boost. Wrong → brief slowdown.'
+        : 'Correct → 10s speed + jump boost. Wrong → brief slowdown.';
+
+    mFeedback.textContent = '';
+    mInput.value = '';
+    modalTimerMax = 12.0;
+    modalTimerLeft = modalTimerMax;
+    updateModalBar();
+
+    modal.style.display = 'flex';
+    setTimeout(() => mInput.focus(), 0);
+  }
+
+  function openInfoModal(title, message, requireEnter=true){
+    if(paused || state.gameOver) return;
+    paused = true;
+    activeModalMode = 'info';
+    currentQObstacle = null;
+
+    const th = themeModal('info');
+    mCard.style.background = th.bg;
+    mTop.style.background = th.topBg;
+    mTag.style.background = th.tagCol;
+
+    mTopRight.innerHTML = requireEnter ? 'Press <b>Enter</b>' : '';
+    mAnswerRow.style.display = 'none';
+    mBarWrap.style.display = 'none';
+    mBtn.textContent = 'Continue';
+
+    mTag.textContent = 'UNLOCK';
+    mLine.textContent = title;
+    mHint.textContent = message;
+
+    mFeedback.textContent = '';
+    modal.style.display = 'flex';
+  }
+
+  function closeModal(){
+    modal.style.display = 'none';
+    paused = false;
+    currentQObstacle = null;
+  }
+
+  function updateModalBar(){
+    const pct = clamp(modalTimerLeft / modalTimerMax, 0, 1);
+    mBar.style.width = (pct*100).toFixed(1) + '%';
+    mBar.style.filter = (pct < 0.25) ? 'saturate(1.6) brightness(1.1)' : 'none';
+  }
+
+  function submitAnswer(){
+    if(activeModalMode !== 'question' || !currentQObstacle) return;
+
+    const raw = (mInput.value || '').trim();
+    if(raw === ''){ mFeedback.textContent = 'Type an answer first 🙂'; return; }
+    const val = Number(raw);
+    if(!Number.isFinite(val) || !Number.isInteger(val)){ mFeedback.textContent = 'Please enter a whole number.'; return; }
+
+    const correct = (val === currentQObstacle.q.ans);
+
+    if(correct){
+      applyCorrect(currentQObstacle.type);
+      mFeedback.style.color = '#7cf7c2';
+      mFeedback.textContent = 'Correct! ✅';
+    }else{
+      applyWrong();
+      mFeedback.style.color = '#ff6b8a';
+      mFeedback.textContent = `Not quite — answer was ${currentQObstacle.q.ans}.`;
+    }
+
+    const idx = state.obstacles.indexOf(currentQObstacle);
+    if(idx >= 0) state.obstacles.splice(idx, 1);
+
+    setTimeout(() => closeModal(), 420);
+  }
+
+  mBtn.addEventListener('click', () => {
+    if(activeModalMode === 'question') submitAnswer();
+    else closeModal();
+  });
+  mInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){
+      submitAnswer();
+      e.preventDefault();
+    }
+  });
+
+  // ===== Update =====
+  function update(dt){
+    // modal countdown
+    if(paused && activeModalMode === 'question'){
+      modalTimerLeft -= dt;
+      updateModalBar();
+      if(modalTimerLeft <= 0){
+        applyWrong();
+        const idx = state.obstacles.indexOf(currentQObstacle);
+        if(idx >= 0) state.obstacles.splice(idx, 1);
+        closeModal();
+      }
+      return;
+    }
+    if(paused || state.gameOver) return;
+
+    state.elapsed += dt;
+
+    // city schedule (reliable)
+    if(state.cityModeT > 0){
+      state.cityModeT = Math.max(0, state.cityModeT - dt);
+    } else if(state.elapsed >= state.nextCityStart){
+      state.cityModeT = 12 + Math.random()*10;           // 12–22s of city
+      state.nextCityStart = state.elapsed + 18 + Math.random()*14;  // next in 18–32s
+      // seed immediate city feel
+      spawnBuildingCluster();
+      if(Math.random() < 0.6) spawnBuildingCluster();
+    }
+
+    state.speedBoostT = Math.max(0, state.speedBoostT - dt);
+    state.jumpBoostT = Math.max(0, state.jumpBoostT - dt);
+    state.slowBump   = Math.max(0, state.slowBump - dt);
+
+    // SPEED
+    const base = state.baseSpeed + Math.min(220, state.elapsed * 9);
+    let speed = base;
+    if(state.speedBoostT > 0) speed *= 1.25;
+    if(state.slowBump > 0)   speed *= 0.72;
+    speed *= state.speedScale;
+    state.speed = speed;
+
+    // slide timer
+    if(player.sliding){
+      player.slideT -= dt;
+      if(player.slideT <= 0) player.sliding = false;
+    }
+
+    // hop timer
+    if(player.hopT < player.hopDur) player.hopT += dt;
+
+    // Rope action (snap to roof or zipline)
+    if(state.ropeAction){
+      const a = state.ropeAction;
+      a.t += dt;
+      const u = clamp(a.t / a.dur, 0, 1);
+      const e = easeOutCubic(u);
+
+      if(a.targetObj && a.targetObj.type === 'zipline'){
+        // animate player toward anchor point (visual)
+        // land into zipRide when finished
+        if(u >= 1){
+          state.zipRide = {
+            obj: a.targetObj,
+            anchorPos: a.zipAnchorPos,
+            slideSpeed: 680, // along the zipline
+          };
+          state.ropeAction = null;
+
+          // place player onto zipline (y fixed)
+          player.vy = 0;
+          player.onGround = false;
+        }
+      } else {
+        player.y = a.startY + (a.targetY - a.startY) * e;
+        if(u >= 1){
+          player.y = a.targetY;
+          player.vy = 0;
+          player.onGround = true;
+          resetJumps();
+          state.ropeAction = null;
+        }
+      }
+    }
+
+    // Zipline ride (auto-slide; can drop or jump off)
+    if(state.zipRide){
+      const z = state.zipRide.obj;
+
+      // zipline moves left with world
+      z.x -= state.speed * dt;
+
+      // slide along it (to the right end)
+      state.zipRide.anchorPos += state.zipRide.slideSpeed * dt;
+
+      // clamp & compute player position
+      const anchorPos = clamp(state.zipRide.anchorPos, 22, z.w - 22);
+      state.zipRide.anchorPos = anchorPos;
+
+      const anchorX = z.x + anchorPos;
+      player.x = anchorX - player.w*0.85;
+      player.y = (z.y + 6) - player.h;
+      player.vy = 0;
+      player.onGround = false;
+
+      // if reached end, fall
+      if(state.zipRide.anchorPos >= z.w - 22){
+        state.zipRide = null;
+        player.onGround = false;
+        player.vy = 0;
+        // snap back to lane x next update
+      }
+    } else {
+      // Lane-based x update (when not zipline)
+      updatePlayerX(dt);
+
+      // physics
+      player.y += player.vy * dt;
+      player.vy += state.gravity * dt;
+    }
+
+    // ground under feet (gaps only)
+    let groundHere = true;
+    const pr0 = playerRect();
+    const feetX = pr0.x + pr0.w * 0.6;
+    for(const o of state.obstacles){
+      if(o.type === 'gap'){
+        if(feetX >= o.x && feetX <= o.x + o.w){
+          groundHere = false;
+          break;
+        }
+      }
+    }
+
+    // landing on platforms + rooftops (when falling, and not zipline)
+    if(!state.ropeAction && !state.zipRide && player.vy > 0){
+      const pr = playerRect();
+
+      // platforms
+      for(const o of state.obstacles){
+        if(o.type !== 'platform') continue;
+        const nextY = pr.y + pr.h;
+        const prevY = pr.y + pr.h - player.vy*dt;
+        if(pr.x + pr.w > o.x && pr.x < o.x + o.w){
+          const top = o.y;
+          if(prevY <= top && nextY >= top){
+            player.y = top - player.h;
+            player.vy = 0;
+            player.onGround = true;
+            resetJumps();
+            break;
+          }
+        }
+      }
+
+      // rooftops
+      for(const o of state.obstacles){
+        if(o.type !== 'building') continue;
+        const pr2 = playerRect();
+        const roofTop = o.y;
+        const nextY = pr2.y + pr2.h;
+        const prevY = pr2.y + pr2.h - player.vy*dt;
+        if(pr2.x + pr2.w > o.x && pr2.x < o.x + o.w){
+          if(prevY <= roofTop && nextY >= roofTop){
+            player.y = roofTop - player.h;
+            player.vy = 0;
+            player.onGround = true;
+            resetJumps();
+            break;
+          }
+        }
+      }
+    }
+
+    // normal ground landing
+    const desiredGroundY = state.groundY - player.h;
+    if(!state.zipRide && groundHere && player.y >= desiredGroundY){
+      player.y = desiredGroundY;
+      player.vy = 0;
+      player.onGround = true;
+      resetJumps();
+    } else {
+      if(player.y < desiredGroundY) player.onGround = false;
+
+      // ONLY GAME OVER: fall below screen
+      if(player.y > H + 140){
+        triggerGameOver();
+        return;
+      }
+    }
+
+    // scroll obstacles & collisions (no lethal collisions)
+    const pr = playerRect();
+    for(let i=state.obstacles.length-1;i>=0;i--){
+      const o = state.obstacles[i];
+
+      // zipline is moved in zipRide; otherwise scroll normally
+      if(o.type !== '_pendingGap' && !(state.zipRide && o === state.zipRide.obj)){
+        o.x -= state.speed * dt;
+      }
+
+      // question collision => modal
+      if((o.type === 'gate' || o.type === 'box') && !o.hit){
+        if(rectsOverlap(pr.x, pr.y, pr.w, pr.h, o.x, o.y, o.w, o.h)){
+          o.hit = true;
+          openQuestionModal(o);
+          continue;
+        }
+      }
+
+      // orb collectible
+      if(o.type === 'orb' && !o.hit){
+        const dx = (pr.x+pr.w*0.5) - o.x;
+        const dy = (pr.y+pr.h*0.5) - o.y;
+        const rr = o.r + Math.max(pr.w, pr.h)*0.25;
+        if(dx*dx + dy*dy <= rr*rr){
+          o.hit = true;
+          state.score += 8;
+          addParticles(o.x, o.y, 12, 'power');
+        }
+      }
+
+      // cleanup
+      const size = (o.w || o.r || 0);
+      if(o.type !== '_pendingGap' && o.x + size < -260){
+        state.obstacles.splice(i, 1);
+      }
+    }
+
+    resolvePendingGaps();
+    spawnSystems();
+
+    player.animT += dt;
+
+    // HUD
+    elSpd.textContent = Math.round(state.speed);
+    elScore.textContent = Math.floor(state.score);
+    elTime.textContent = state.elapsed.toFixed(1);
+    elStreak.textContent = state.streak;
+    elMiss.textContent = state.mistakes;
+
+    chipSpeed.classList.toggle('on', state.speedBoostT > 0);
+    chipJump.classList.toggle('on', state.jumpBoostT > 0);
+
+    const comboOn = state.streak >= 3;
+    chipCombo.classList.toggle('on', comboOn);
+    chipCombo.textContent = comboOn ? `Combo x${state.streak}` : 'Combo';
+
+    chipSpeed.textContent = state.speedBoostT > 0 ? `Speed + ${state.speedBoostT.toFixed(0)}s` : 'Speed +';
+    chipJump.textContent = state.jumpBoostT > 0 ? `Jump + ${state.jumpBoostT.toFixed(0)}s` : 'Jump +';
+
+    chipDJ.classList.toggle('on', state.abilities.doubleJump);
+    chipRope.classList.toggle('on', state.abilities.rope);
+    chipDash.classList.toggle('on', state.abilities.dash);
+    chipTJ.classList.toggle('on', state.abilities.tripleJump);
+
+    chipDJ.textContent = state.abilities.doubleJump ? 'Double Jump ✓' : 'Double Jump';
+    chipRope.textContent = state.abilities.rope ? 'Rope ✓' : 'Rope';
+    chipDash.textContent = state.abilities.dash ? 'Dash ✓' : 'Dash';
+    chipTJ.textContent = state.abilities.tripleJump ? 'Triple Jump ✓' : 'Triple Jump';
+  }
+
+  function spawnSystems(){
+    const t = state.elapsed;
+
+    // gaps
+    if(t >= state.nextGap){
+      const big = Math.random() < 0.55;
+      if(big) state.queuedPreGapQuestion = true;
+      const delay = big ? 1.35 : 0.95;
+      state.obstacles.push({type:'_pendingGap', when: t + delay, big});
+      state.nextGap = t + (big ? randInt(6,9) : randInt(5,8));
+    }
+
+    // questions (~50% fewer)
+    if(t >= state.nextQuestion){
+      const r = Math.random();
+      if(r < 0.52) spawnAddGate();
+      else spawnMulBox(false);
+      state.nextQuestion = t + (3.2 + Math.random()*2.6);
+    }
+
+    // environment spawns (platform/orb/zipline/buildings in city)
+    if(t >= state.nextEnv){
+      if(state.cityModeT > 0){
+        if(Math.random() < 0.62) spawnBuildingCluster();
+        else if(Math.random() < 0.45) spawnZipline();
+        else if(Math.random() < 0.55) spawnOrb();
+        else spawnPlatform();
+        state.nextEnv = t + (1.1 + Math.random()*0.9);
+      } else {
+        if(Math.random() < 0.10) spawnZipline();     // occasional even outside city
+        else if(Math.random() < 0.55) spawnPlatform();
+        else spawnOrb();
+        state.nextEnv = t + (1.6 + Math.random()*1.3);
+      }
+    }
+  }
+
+  function resolvePendingGaps(){
+    const t = state.elapsed;
+    for(let i=state.obstacles.length-1;i>=0;i--){
+      const o = state.obstacles[i];
+      if(o.type === '_pendingGap' && t >= o.when){
+        if(o.big && state.queuedPreGapQuestion){
+          spawnMulBox(true);
+          state.queuedPreGapQuestion = false;
+        }
+        spawnGap(o.big);
+        state.obstacles.splice(i,1);
+      }
+    }
+  }
+
+  function draw(dt){
+    drawBackground(dt);
+
+    for(const o of state.obstacles) if(o.type === 'gap') drawGap(o);
+    for(const o of state.obstacles) if(o.type === 'building') drawBuilding(o);
+    for(const o of state.obstacles) if(o.type === 'platform') drawPlatform(o);
+    for(const o of state.obstacles) if(o.type === 'zipline') drawZipline(o);
+
+    for(const o of state.obstacles){
+      if(o.type === 'orb' && !o.hit) drawOrb(o, dt);
+    }
+
+    for(const o of state.obstacles){
+      if(o.type === 'gate') drawGate(o);
+      if(o.type === 'box') drawBox(o);
+    }
+
+    drawRopeLine();
+    drawPlayer();
+    drawRopeHint();
+    drawParticles(dt);
+
+    if(paused){
+      ctx.globalAlpha = 0.10;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0,0,W,H);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function loop(now){
+    const dt = Math.min(0.033, (now - tPrev) / 1000);
+    tPrev = now;
+
+    if(running){
+      update(dt);
+      draw(dt);
+    } else {
+      state.elapsed += dt*0.25;
+      drawBackground(dt);
+      player.y = state.groundY - player.h;
+      updatePlayerX(dt);
+      drawPlayer();
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  function triggerGameOver(){
+    state.gameOver = true;
+    if(paused){
+      modal.style.display = 'none';
+      paused = false;
+    }
+    showSplash(true);
+  }
+
+  function showSplash(isGameOver){
+    running = false;
+    paused = false;
+    hud.style.display = 'none';
+    splash.style.display = 'flex';
+
+    if(isGameOver){
+      goBanner.style.display = 'block';
+      goStats.textContent = `Score: ${Math.floor(state.score)} • Time: ${state.elapsed.toFixed(1)}s • Mistakes: ${state.mistakes}`;
+    } else {
+      goBanner.style.display = 'none';
+    }
+  }
+
+  startBtn.addEventListener('click', () => {
+    splash.style.display = 'none';
+    hud.style.display = 'flex';
+    goBanner.style.display = 'none';
+    resetGame();
+    running = true;
+    paused = false;
+    tPrev = performance.now();
+  });
+
+  modal.addEventListener('click', (e) => {
+    if(e.target === modal && activeModalMode === 'question'){
+      mInput.focus();
+    }
+  });
+
+  // init
+  resetGame();
+  showSplash(false);
+})();
+</script>
+</body>
+</html>
